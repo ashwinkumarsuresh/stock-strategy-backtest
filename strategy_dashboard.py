@@ -401,6 +401,18 @@ class StrategyRegistry:
                 'module': 'tqqq_ultra_fast_tactical',
                 'requires_params': True
             },
+            'tqqq_self_signal_fast': {
+                'name': 'TQQQ Self-Signal Fast (20/50 MA)',
+                'description': 'Uses TQQQ price vs its own MAs - Sell below 50MA, Buy above 20MA',
+                'module': 'tqqq_self_signal_fast',
+                'requires_params': True
+            },
+            'tqqq_self_signal_stable': {
+                'name': 'TQQQ Self-Signal Stable (20/100 MA)',
+                'description': 'Uses TQQQ price vs its own MAs - Sell below 100MA, Buy above 20MA (wider buffer)',
+                'module': 'tqqq_self_signal_stable',
+                'requires_params': True
+            },
             'simple_backtest': {
                 'name': 'SPY Buy & Hold',
                 'description': 'Simple SPY buy and hold strategy',
@@ -759,6 +771,16 @@ def run_strategy(strategy_key, start_date, end_date, initial_cash, monthly_inves
         from tqqq_ultra_fast_tactical import run_backtest
         return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
 
+    elif strategy_key == 'tqqq_self_signal_fast':
+        # TQQQ Self-Signal Fast (20/50 MA) strategy
+        from tqqq_self_signal_fast import run_backtest
+        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+
+    elif strategy_key == 'tqqq_self_signal_stable':
+        # TQQQ Self-Signal Stable (20/100 MA) strategy
+        from tqqq_self_signal_stable import run_backtest
+        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+
     return None
 
 
@@ -825,6 +847,24 @@ def run_strategy_with_custom_schedule(strategy_key, start_date, end_date):
         def strategy_wrapper(backtester, date, prices):
             backtester.add_scheduled_investment(date)
             tqqq_ultra_fast_tactical_strategy(backtester, date, prices, data_dict, 10, 100)
+
+        bt.run_strategy(strategy_wrapper, data_dict)
+
+    elif strategy_key == 'tqqq_self_signal_fast':
+        from tqqq_self_signal_fast import tqqq_self_signal_fast_strategy
+
+        def strategy_wrapper(backtester, date, prices):
+            backtester.add_scheduled_investment(date)
+            tqqq_self_signal_fast_strategy(backtester, date, prices, data_dict, 20, 50)
+
+        bt.run_strategy(strategy_wrapper, data_dict)
+
+    elif strategy_key == 'tqqq_self_signal_stable':
+        from tqqq_self_signal_stable import tqqq_self_signal_stable_strategy
+
+        def strategy_wrapper(backtester, date, prices):
+            backtester.add_scheduled_investment(date)
+            tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, 20, 100)
 
         bt.run_strategy(strategy_wrapper, data_dict)
 
