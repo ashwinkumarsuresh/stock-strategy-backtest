@@ -383,24 +383,6 @@ class StrategyRegistry:
                 'module': 'tqqq_tactical',
                 'requires_params': True
             },
-            'tqqq_fast_tactical': {
-                'name': 'TQQQ Fast Tactical (10/50 MA)',
-                'description': 'Faster tactical allocation with 10/50 MA - Lower drawdown, higher Sharpe',
-                'module': 'tqqq_fast_tactical',
-                'requires_params': True
-            },
-            'tqqq_medium_tactical': {
-                'name': 'TQQQ Medium Tactical (20/50 MA)',
-                'description': 'Balanced tactical allocation with 20/50 MA - Medium-term signals',
-                'module': 'tqqq_medium_tactical',
-                'requires_params': True
-            },
-            'tqqq_ultra_fast_tactical': {
-                'name': 'TQQQ Ultra Fast Tactical (10/100 MA)',
-                'description': 'Ultra-responsive signals with 10/100 MA - Fast short-term with long-term confirmation',
-                'module': 'tqqq_ultra_fast_tactical',
-                'requires_params': True
-            },
             'tqqq_self_signal_fast': {
                 'name': 'TQQQ Self-Signal Fast (20/50 MA)',
                 'description': 'Uses TQQQ price vs its own MAs - Sell below 50MA, Buy above 20MA',
@@ -417,12 +399,6 @@ class StrategyRegistry:
                 'name': 'SPY Buy & Hold',
                 'description': 'Simple SPY buy and hold strategy',
                 'module': 'simple_backtest',
-                'requires_params': False
-            },
-            'sma_crossover': {
-                'name': 'SPY SMA Crossover',
-                'description': 'Golden cross / death cross strategy on SPY',
-                'module': 'sma_crossover',
                 'requires_params': False
             }
         }
@@ -756,30 +732,57 @@ def run_strategy(strategy_key, start_date, end_date, initial_cash, monthly_inves
                 'portfolio_history': results['Portfolio History']
             }
 
-    elif strategy_key == 'tqqq_fast_tactical':
-        # TQQQ Fast Tactical (10/50 MA) strategy
-        from tqqq_fast_tactical import run_backtest
-        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
-
-    elif strategy_key == 'tqqq_medium_tactical':
-        # TQQQ Medium Tactical (20/50 MA) strategy
-        from tqqq_medium_tactical import run_backtest
-        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
-
-    elif strategy_key == 'tqqq_ultra_fast_tactical':
-        # TQQQ Ultra Fast Tactical (10/100 MA) strategy
-        from tqqq_ultra_fast_tactical import run_backtest
-        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
-
     elif strategy_key == 'tqqq_self_signal_fast':
         # TQQQ Self-Signal Fast (20/50 MA) strategy
         from tqqq_self_signal_fast import run_backtest
-        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+        results = run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+
+        if results and 'backtest' in results:
+            bt = results['backtest']
+            # Calculate correct ROI using total_invested (not just initial_cash)
+            correct_roi = ((results['Final Portfolio Value'] - bt.total_invested) / bt.total_invested) * 100
+
+            # Normalize result keys to match dashboard expectations
+            normalized = {
+                'backtest': bt,
+                'total_invested': bt.total_invested,
+                'final_value': results['Final Portfolio Value'],
+                'net_profit': results['Final Portfolio Value'] - bt.total_invested,
+                'roi': correct_roi,
+                'sharpe_ratio': results['Sharpe Ratio'],
+                'max_drawdown': results['Max Drawdown (%)'],
+                'num_trades': results['Number of Trades'],
+                'trades': bt.trades,
+                'portfolio_history': results['Portfolio History']
+            }
+            return normalized
+        return None
 
     elif strategy_key == 'tqqq_self_signal_stable':
         # TQQQ Self-Signal Stable (20/100 MA) strategy
         from tqqq_self_signal_stable import run_backtest
-        return run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+        results = run_backtest(start_date, end_date, initial_cash, monthly_investment, verbose=False)
+
+        if results and 'backtest' in results:
+            bt = results['backtest']
+            # Calculate correct ROI using total_invested (not just initial_cash)
+            correct_roi = ((results['Final Portfolio Value'] - bt.total_invested) / bt.total_invested) * 100
+
+            # Normalize result keys to match dashboard expectations
+            normalized = {
+                'backtest': bt,
+                'total_invested': bt.total_invested,
+                'final_value': results['Final Portfolio Value'],
+                'net_profit': results['Final Portfolio Value'] - bt.total_invested,
+                'roi': correct_roi,
+                'sharpe_ratio': results['Sharpe Ratio'],
+                'max_drawdown': results['Max Drawdown (%)'],
+                'num_trades': results['Number of Trades'],
+                'trades': bt.trades,
+                'portfolio_history': results['Portfolio History']
+            }
+            return normalized
+        return None
 
     return None
 
@@ -801,6 +804,7 @@ def run_strategy_with_custom_schedule(strategy_key, start_date, end_date):
     history_start = min(filtered_history[0][0], start_date)
 
     bt = CustomInvestmentBacktester(history_start, end_date)
+    bt.verbose = False  # Disable verbose output for dashboard
     bt.set_investment_schedule(filtered_history)
 
     # Download market data
@@ -820,33 +824,6 @@ def run_strategy_with_custom_schedule(strategy_key, start_date, end_date):
         def strategy_wrapper(backtester, date, prices):
             backtester.add_scheduled_investment(date)
             tqqq_tactical_strategy(backtester, date, prices, data_dict, 20, 100)
-
-        bt.run_strategy(strategy_wrapper, data_dict)
-
-    elif strategy_key == 'tqqq_fast_tactical':
-        from tqqq_fast_tactical import tqqq_fast_tactical_strategy
-
-        def strategy_wrapper(backtester, date, prices):
-            backtester.add_scheduled_investment(date)
-            tqqq_fast_tactical_strategy(backtester, date, prices, data_dict, 10, 50)
-
-        bt.run_strategy(strategy_wrapper, data_dict)
-
-    elif strategy_key == 'tqqq_medium_tactical':
-        from tqqq_medium_tactical import tqqq_medium_tactical_strategy
-
-        def strategy_wrapper(backtester, date, prices):
-            backtester.add_scheduled_investment(date)
-            tqqq_medium_tactical_strategy(backtester, date, prices, data_dict, 20, 50)
-
-        bt.run_strategy(strategy_wrapper, data_dict)
-
-    elif strategy_key == 'tqqq_ultra_fast_tactical':
-        from tqqq_ultra_fast_tactical import tqqq_ultra_fast_tactical_strategy
-
-        def strategy_wrapper(backtester, date, prices):
-            backtester.add_scheduled_investment(date)
-            tqqq_ultra_fast_tactical_strategy(backtester, date, prices, data_dict, 10, 100)
 
         bt.run_strategy(strategy_wrapper, data_dict)
 
@@ -1034,7 +1011,7 @@ def main():
             "📈 Overview",
             "💰 Performance Metrics",
             "📊 Comparative Analysis",
-            "🎯 Market Regimes",
+            "📋 Trades",
             "💼 Your Investment History",
             "⚡ Optimization"
         ])
@@ -1049,7 +1026,7 @@ def main():
             display_comparative_analysis(st.session_state.results, available_strategies)
 
         with tab4:
-            display_market_regimes(st.session_state.results, available_strategies, start_date, end_date)
+            display_trades(st.session_state.results, available_strategies)
 
         with tab5:
             display_custom_investment_comparison(selected_strategies, available_strategies, start_date, end_date)
@@ -1100,9 +1077,14 @@ def display_overview(results, strategy_names):
 
     fig = go.Figure()
 
+    # Track if we've added the invested line (only need to add once since it's the same for all)
+    invested_line_added = False
+
     for strategy_key, result in results.items():
         if result and 'portfolio_history' in result:
             df = result['portfolio_history']
+
+            # Add portfolio value line
             fig.add_trace(go.Scatter(
                 x=df.index,
                 y=df['Portfolio Value'],
@@ -1110,6 +1092,18 @@ def display_overview(results, strategy_names):
                 mode='lines',
                 line=dict(width=2)
             ))
+
+            # Add invested amount line (only once)
+            if not invested_line_added and 'Invested' in df.columns:
+                fig.add_trace(go.Scatter(
+                    x=df.index,
+                    y=df['Invested'],
+                    name='Total Invested',
+                    mode='lines',
+                    line=dict(width=2, dash='dash', color='gray'),
+                    opacity=0.7
+                ))
+                invested_line_added = True
 
     fig.update_layout(
         title="Portfolio Value Over Time",
@@ -1280,6 +1274,147 @@ def display_comparative_analysis(results, strategy_names):
     st.plotly_chart(fig, width='stretch')
 
 
+def display_trades(results, strategy_names):
+    """Display detailed trade history for selected strategies"""
+    st.header("Trade History")
+
+    # Strategy selector
+    strategy_options = list(results.keys())
+    if not strategy_options:
+        st.warning("No strategies available. Please run a backtest first.")
+        return
+
+    selected_strategy = st.selectbox(
+        "Select Strategy to View Trades:",
+        options=strategy_options,
+        format_func=lambda x: strategy_names[x]
+    )
+
+    result = results[selected_strategy]
+
+    if not result or 'trades' not in result or not result['trades']:
+        st.info(f"No trades found for {strategy_names[selected_strategy]}")
+        return
+
+    trades = result['trades']
+
+    # Build trades dataframe with enhanced information
+    trade_records = []
+
+    for i, trade in enumerate(trades):
+        # Format date properly
+        trade_date = trade.get('date', 'N/A')
+        if trade_date != 'N/A':
+            # Handle pandas Timestamp or datetime objects
+            if hasattr(trade_date, 'strftime'):
+                trade_date = trade_date.strftime('%Y-%m-%d')
+            else:
+                trade_date = str(trade_date)
+
+        # Handle different trade types
+        if trade['action'] == 'DEPOSIT':
+            # Monthly investment deposit
+            record = {
+                'Date': trade_date,
+                'Action': trade['action'],
+                'Symbol': trade['symbol'],
+                'Shares': '-',
+                'Price': '-',
+                'Total': f"${trade.get('cost', 0):,.2f}",
+            }
+        else:
+            # Regular buy/sell trade
+            record = {
+                'Date': trade_date,
+                'Action': trade['action'],
+                'Symbol': trade['symbol'],
+                'Shares': trade['shares'],
+                'Price': f"${trade['price']:.2f}",
+                'Total': f"${trade.get('cost', trade.get('proceeds', 0)):,.2f}",
+            }
+
+        # Add indicator information if available
+        if 'indicator' in trade:
+            record['Signal'] = trade['indicator']
+        else:
+            # Generate signal description based on action and symbol
+            if trade['action'] == 'DEPOSIT':
+                record['Signal'] = 'Monthly investment'
+            elif trade['action'] == 'SELL' and trade['symbol'] == 'TQQQ':
+                record['Signal'] = 'Risk-off: Switch to SHY'
+            elif trade['action'] == 'BUY' and trade['symbol'] == 'TQQQ':
+                record['Signal'] = 'Risk-on: Switch to TQQQ'
+            else:
+                record['Signal'] = f"{trade['action']} {trade['symbol']}"
+
+        # Add portfolio value if available
+        if 'portfolio_value' in trade:
+            record['Portfolio Value'] = f"${trade['portfolio_value']:,.2f}"
+
+        trade_records.append(record)
+
+    # Add final portfolio value row
+    if 'portfolio_history' in result and len(result['portfolio_history']) > 0:
+        portfolio_history = result['portfolio_history']
+        final_date = portfolio_history.index[-1]
+        final_value = result['final_value']
+
+        # Format final date
+        if hasattr(final_date, 'strftime'):
+            final_date_str = final_date.strftime('%Y-%m-%d')
+        else:
+            final_date_str = str(final_date)
+
+        # Add a separator row showing current portfolio value
+        final_record = {
+            'Date': final_date_str,
+            'Action': 'CURRENT',
+            'Symbol': '-',
+            'Shares': '-',
+            'Price': '-',
+            'Total': '-',
+            'Signal': 'Current Portfolio Value',
+            'Portfolio Value': f"${final_value:,.2f}"
+        }
+        trade_records.append(final_record)
+
+    # Create DataFrame and reverse chronological order
+    trades_df = pd.DataFrame(trade_records)
+    trades_df = trades_df.iloc[::-1].reset_index(drop=True)
+
+    # Display summary metrics
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("Total Trades", len(trades))
+    with col2:
+        buy_trades = len([t for t in trades if t['action'] == 'BUY'])
+        st.metric("Buy Trades", buy_trades)
+    with col3:
+        sell_trades = len([t for t in trades if t['action'] == 'SELL'])
+        st.metric("Sell Trades", sell_trades)
+    with col4:
+        tqqq_trades = len([t for t in trades if t['symbol'] == 'TQQQ'])
+        st.metric("TQQQ Trades", tqqq_trades)
+
+    # Display trades table
+    st.subheader("Trade Details")
+    st.dataframe(
+        trades_df,
+        use_container_width=True,
+        hide_index=True,
+        height=600
+    )
+
+    # Download button for trades
+    csv = trades_df.to_csv(index=False)
+    st.download_button(
+        label="📥 Download Trades as CSV",
+        data=csv,
+        file_name=f"{selected_strategy}_trades.csv",
+        mime="text/csv"
+    )
+
+
 def display_market_regimes(results, strategy_names, start_date, end_date):
     """Analyze performance during bull and bear markets"""
     st.header("Performance During Market Regimes")
@@ -1389,10 +1524,10 @@ def display_custom_investment_comparison(selected_strategies, strategy_names, st
             st.metric("Transactions", len(INVESTMENT_HISTORY))
 
         # Filter supported strategies (TQQQ-based only)
-        supported_strategies = [s for s in selected_strategies if s in ['tqqq_tactical', 'tqqq_fast_tactical', 'tqqq_medium_tactical', 'tqqq_ultra_fast_tactical', 'tqqq_buy_hold']]
+        supported_strategies = [s for s in selected_strategies if s in ['tqqq_tactical', 'tqqq_self_signal_fast', 'tqqq_self_signal_stable', 'tqqq_buy_hold']]
 
         if not supported_strategies:
-            st.warning("Please select at least one TQQQ-based strategy (TQQQ Tactical, Fast Tactical, Medium Tactical, Ultra Fast Tactical, or Buy & Hold) to see results with your investment history.")
+            st.warning("Please select at least one TQQQ-based strategy to see results with your investment history.")
             return
 
         # Run custom schedule backtests

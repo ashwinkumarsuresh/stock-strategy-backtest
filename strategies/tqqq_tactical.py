@@ -66,10 +66,12 @@ def tqqq_tactical_strategy(backtester, date, prices, data_dict, sma_short=20, sm
     date_idx = data_dict[qqq_symbol].index.get_loc(date)
 
     # Monthly DCA: Add investment on first trading day of each month (BEFORE checking MA requirement)
+    added_investment = False
     if date_idx > 0:
         prev_date = data_dict[qqq_symbol].index[date_idx - 1]
         if date.month != prev_date.month:
             backtester.add_monthly_investment(date)
+            added_investment = True
             print(f"\n{date.date()}: Monthly investment #{backtester.months_invested} of ${backtester.monthly_investment} added")
             print(f"  Total invested: ${backtester.total_invested:,.2f}, Cash available: ${backtester.cash:.2f}")
 
@@ -106,6 +108,23 @@ def tqqq_tactical_strategy(backtester, date, prices, data_dict, sma_short=20, sm
     tqqq_price = float(prices[tqqq_symbol])
     shy_price = float(prices[shy_symbol])
 
+    # Invest monthly deposit immediately based on current position
+    if added_investment:
+        if tqqq_position > 0:
+            # Currently in TQQQ - buy more TQQQ with monthly deposit
+            if backtester.cash > tqqq_price * 2:
+                shares_to_buy = int((backtester.cash * 0.99) / tqqq_price)
+                if shares_to_buy > 0:
+                    backtester.buy(tqqq_symbol, shares_to_buy, tqqq_price)
+                    print(f"{date.date()}: Invested monthly deposit - Bought {shares_to_buy} shares of TQQQ @ ${tqqq_price:.2f}")
+        elif shy_position > 0:
+            # Currently in SHY - buy more SHY with monthly deposit
+            if backtester.cash > shy_price * 2:
+                shares_to_buy = int((backtester.cash * 0.99) / shy_price)
+                if shares_to_buy > 0:
+                    backtester.buy(shy_symbol, shares_to_buy, shy_price)
+                    print(f"{date.date()}: Invested monthly deposit - Bought {shares_to_buy} shares of SHY @ ${shy_price:.2f}")
+
     # Position size: use 99% of total portfolio value
     position_size = 0.99
 
@@ -122,18 +141,12 @@ def tqqq_tactical_strategy(backtester, date, prices, data_dict, sma_short=20, sm
                 print(f"{date.date()}: SWITCHED to TQQQ - Bought {shares_to_buy} shares @ ${tqqq_price:.2f}")
                 print(f"  Signal: MA20={ma20:.2f}, MA100={ma100:.2f}, QQQ Open={qqq_open:.2f}")
         elif tqqq_position == 0 and backtester.cash > 0:
-            # Initial purchase or reinvestment
+            # Initial purchase
             total_value = backtester.cash
             shares_to_buy = int((total_value * position_size) / tqqq_price)
             if shares_to_buy > 0:
                 backtester.buy(tqqq_symbol, shares_to_buy, tqqq_price)
                 print(f"{date.date()}: BOUGHT TQQQ - {shares_to_buy} shares @ ${tqqq_price:.2f}")
-        elif tqqq_position > 0 and backtester.cash > tqqq_price * 10:
-            # Reinvest accumulated cash (from monthly DCA)
-            shares_to_buy = int((backtester.cash * position_size) / tqqq_price)
-            if shares_to_buy > 0:
-                backtester.buy(tqqq_symbol, shares_to_buy, tqqq_price)
-                print(f"{date.date()}: ADDED to TQQQ - {shares_to_buy} shares @ ${tqqq_price:.2f}")
 
     elif should_hold_shy:
         # Should be in SHY
@@ -147,18 +160,12 @@ def tqqq_tactical_strategy(backtester, date, prices, data_dict, sma_short=20, sm
                 print(f"{date.date()}: SWITCHED to SHY - Bought {shares_to_buy} shares @ ${shy_price:.2f}")
                 print(f"  Signal: MA20={ma20:.2f}, MA100={ma100:.2f}, QQQ Open={qqq_open:.2f}")
         elif shy_position == 0 and backtester.cash > 0:
-            # Initial purchase or reinvestment
+            # Initial purchase
             total_value = backtester.cash
             shares_to_buy = int((total_value * position_size) / shy_price)
             if shares_to_buy > 0:
                 backtester.buy(shy_symbol, shares_to_buy, shy_price)
                 print(f"{date.date()}: BOUGHT SHY - {shares_to_buy} shares @ ${shy_price:.2f}")
-        elif shy_position > 0 and backtester.cash > shy_price * 10:
-            # Reinvest accumulated cash (from monthly DCA)
-            shares_to_buy = int((backtester.cash * position_size) / shy_price)
-            if shares_to_buy > 0:
-                backtester.buy(shy_symbol, shares_to_buy, shy_price)
-                print(f"{date.date()}: ADDED to SHY - {shares_to_buy} shares @ ${shy_price:.2f}")
 
 
 # Run the backtest

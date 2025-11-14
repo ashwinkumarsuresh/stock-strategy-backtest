@@ -22,6 +22,7 @@ class SimpleBacktester:
         self.cash = initial_cash
         self.positions = {}
         self.portfolio_value = []
+        self.invested_history = []  # Track cumulative invested amount over time
         self.dates = []
         self.trades = []
         self.months_invested = 0
@@ -41,7 +42,7 @@ class SimpleBacktester:
             print("Please install yfinance: pip install yfinance")
             return None
 
-    def buy(self, symbol, shares, price):
+    def buy(self, symbol, shares, price, date=None, indicator=None, portfolio_value=None):
         """Buy shares at given price"""
         cost = shares * price
         if cost <= self.cash:
@@ -50,17 +51,26 @@ class SimpleBacktester:
                 self.positions[symbol] += shares
             else:
                 self.positions[symbol] = shares
-            self.trades.append({
+
+            trade_record = {
                 'action': 'BUY',
                 'symbol': symbol,
                 'shares': shares,
                 'price': price,
                 'cost': cost
-            })
+            }
+            if date is not None:
+                trade_record['date'] = date
+            if indicator is not None:
+                trade_record['indicator'] = indicator
+            if portfolio_value is not None:
+                trade_record['portfolio_value'] = portfolio_value
+
+            self.trades.append(trade_record)
             return True
         return False
 
-    def sell(self, symbol, shares, price):
+    def sell(self, symbol, shares, price, date=None, indicator=None, portfolio_value=None):
         """Sell shares at given price"""
         if symbol in self.positions and self.positions[symbol] >= shares:
             proceeds = shares * price
@@ -68,13 +78,22 @@ class SimpleBacktester:
             self.positions[symbol] -= shares
             if self.positions[symbol] == 0:
                 del self.positions[symbol]
-            self.trades.append({
+
+            trade_record = {
                 'action': 'SELL',
                 'symbol': symbol,
                 'shares': shares,
                 'price': price,
                 'proceeds': proceeds
-            })
+            }
+            if date is not None:
+                trade_record['date'] = date
+            if indicator is not None:
+                trade_record['indicator'] = indicator
+            if portfolio_value is not None:
+                trade_record['portfolio_value'] = portfolio_value
+
+            self.trades.append(trade_record)
             return True
         return False
 
@@ -101,6 +120,17 @@ class SimpleBacktester:
                 self.total_invested += self.monthly_investment
                 self.months_invested += 1
                 self.last_investment_month = current_month
+
+                # Record as a trade entry
+                self.trades.append({
+                    'action': 'DEPOSIT',
+                    'symbol': 'CASH',
+                    'shares': 0,
+                    'price': 0,
+                    'cost': self.monthly_investment,
+                    'date': date,
+                    'indicator': f'Monthly investment #{self.months_invested}'
+                })
                 return True
         return False
 
@@ -129,16 +159,18 @@ class SimpleBacktester:
             # Run strategy
             strategy_func(self, date, prices)
 
-            # Record portfolio value
+            # Record portfolio value and invested amount
             portfolio_val = self.get_total_portfolio_value(prices)
             self.portfolio_value.append(portfolio_val)
+            self.invested_history.append(self.total_invested)
             self.dates.append(date)
 
     def get_results(self):
         """Calculate and return backtest results"""
         df = pd.DataFrame({
             'Date': self.dates,
-            'Portfolio Value': self.portfolio_value
+            'Portfolio Value': self.portfolio_value,
+            'Invested': self.invested_history
         })
         df.set_index('Date', inplace=True)
 

@@ -34,6 +34,12 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
     tqqq_symbol = 'TQQQ'
     shy_symbol = 'SHY'
 
+    # Add monthly investment if applicable
+    added_investment = backtester.add_monthly_investment(date)
+    if added_investment and backtester.verbose:
+        print(f"{date.strftime('%Y-%m-%d')}: Monthly investment #{backtester.months_invested} of ${backtester.monthly_investment} added")
+        print(f"  Total invested: ${backtester.total_invested:,.2f}, Cash available: ${backtester.cash:.2f}")
+
     # Get TQQQ data up to current date
     tqqq_data = data_dict[tqqq_symbol].loc[:date]
 
@@ -56,6 +62,29 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
     # Current position
     tqqq_shares = backtester.positions.get(tqqq_symbol, 0)
     shy_shares = backtester.positions.get(shy_symbol, 0)
+
+    # Invest monthly deposit immediately based on current position
+    if added_investment:
+        if tqqq_shares > 0:
+            # Currently in TQQQ - buy more TQQQ with monthly deposit
+            if backtester.cash > tqqq_price * 2:
+                shares_to_buy = int((backtester.cash * 0.99) / tqqq_price)
+                if shares_to_buy > 0:
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(tqqq_symbol, shares_to_buy, tqqq_price, date=date,
+                                 indicator=f"Monthly DCA into TQQQ", portfolio_value=portfolio_val)
+                    if backtester.verbose:
+                        print(f"{date.strftime('%Y-%m-%d')}: Invested monthly deposit - Bought {shares_to_buy} shares of TQQQ @ ${tqqq_price:.2f}")
+        elif shy_shares > 0:
+            # Currently in SHY - buy more SHY with monthly deposit
+            if backtester.cash > prices[shy_symbol] * 2:
+                shares_to_buy = int((backtester.cash * 0.99) / prices[shy_symbol])
+                if shares_to_buy > 0:
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(shy_symbol, shares_to_buy, prices[shy_symbol], date=date,
+                                 indicator=f"Monthly DCA into SHY", portfolio_value=portfolio_val)
+                    if backtester.verbose:
+                        print(f"{date.strftime('%Y-%m-%d')}: Invested monthly deposit - Bought {shares_to_buy} shares of SHY @ ${prices[shy_symbol]:.2f}")
 
     # Determine signal
     # SELL: TQQQ price drops below long MA (100-day)
@@ -130,7 +159,9 @@ def run_backtest(start_date, end_date, initial_cash=1000, monthly_investment=500
 
     bt.run_strategy(strategy_wrapper, data_dict)
 
-    return bt.get_results()
+    results = bt.get_results()
+    results['backtest'] = bt  # Add backtester object for additional metrics
+    return results
 
 
 if __name__ == "__main__":
