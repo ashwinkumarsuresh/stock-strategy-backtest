@@ -49,7 +49,9 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
         if backtester.cash > prices[tqqq_symbol] * 2:
             shares_to_buy = int((backtester.cash * 0.99) / prices[tqqq_symbol])
             if shares_to_buy > 0:
-                backtester.buy(tqqq_symbol, shares_to_buy, prices[tqqq_symbol])
+                portfolio_val = backtester.get_total_portfolio_value(prices)
+                backtester.buy(tqqq_symbol, shares_to_buy, prices[tqqq_symbol], date=date,
+                             indicator="Warmup period - TQQQ accumulation", portfolio_value=portfolio_val)
                 if backtester.verbose:
                     print(f"{date.strftime('%Y-%m-%d')}: Warmup - Bought {shares_to_buy} shares of {tqqq_symbol} @ ${prices[tqqq_symbol]:.2f}")
         return
@@ -94,13 +96,16 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
         # Currently in TQQQ - check if we should sell
         if tqqq_price < ma_long:
             # SELL SIGNAL: Switch to SHY
-            backtester.sell(tqqq_symbol, tqqq_shares, tqqq_price)
+            indicator_msg = f"TQQQ ${tqqq_price:.2f} < {sma_long}MA ${ma_long:.2f}"
+            backtester.sell(tqqq_symbol, tqqq_shares, tqqq_price, date=date, indicator=indicator_msg)
 
             # Buy SHY with proceeds
             if backtester.cash > prices[shy_symbol] * 2:
                 shy_to_buy = int((backtester.cash * 0.99) / prices[shy_symbol])
                 if shy_to_buy > 0:
-                    backtester.buy(shy_symbol, shy_to_buy, prices[shy_symbol])
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(shy_symbol, shy_to_buy, prices[shy_symbol], date=date,
+                                 indicator="Switch to SHY (safety)", portfolio_value=portfolio_val)
                     if backtester.verbose:
                         print(f"{date.strftime('%Y-%m-%d')}: SWITCHED to SHY - Bought {shy_to_buy} shares @ ${prices[shy_symbol]:.2f}")
                         print(f"  Signal: TQQQ Price=${tqqq_price:.2f}, MA{sma_short}=${ma_short:.2f}, MA{sma_long}=${ma_long:.2f}")
@@ -109,13 +114,16 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
         # Currently in SHY - check if we should buy TQQQ
         if tqqq_price > ma_short:
             # BUY SIGNAL: Switch to TQQQ
-            backtester.sell(shy_symbol, shy_shares, prices[shy_symbol])
+            indicator_msg = f"TQQQ ${tqqq_price:.2f} > {sma_short}MA ${ma_short:.2f}"
+            backtester.sell(shy_symbol, shy_shares, prices[shy_symbol], date=date, indicator=indicator_msg)
 
             # Buy TQQQ with proceeds
             if backtester.cash > tqqq_price * 2:
                 tqqq_to_buy = int((backtester.cash * 0.99) / tqqq_price)
                 if tqqq_to_buy > 0:
-                    backtester.buy(tqqq_symbol, tqqq_to_buy, tqqq_price)
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(tqqq_symbol, tqqq_to_buy, tqqq_price, date=date,
+                                 indicator="Switch to TQQQ (risk-on)", portfolio_value=portfolio_val)
                     if backtester.verbose:
                         print(f"{date.strftime('%Y-%m-%d')}: SWITCHED to TQQQ - Bought {tqqq_to_buy} shares @ ${tqqq_price:.2f}")
                         print(f"  Signal: TQQQ Price=${tqqq_price:.2f}, MA{sma_short}=${ma_short:.2f}, MA{sma_long}=${ma_long:.2f}")
@@ -126,14 +134,18 @@ def tqqq_self_signal_stable_strategy(backtester, date, prices, data_dict, sma_sh
             if backtester.cash > tqqq_price * 2:
                 tqqq_to_buy = int((backtester.cash * 0.99) / tqqq_price)
                 if tqqq_to_buy > 0:
-                    backtester.buy(tqqq_symbol, tqqq_to_buy, tqqq_price)
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(tqqq_symbol, tqqq_to_buy, tqqq_price, date=date,
+                                 indicator="Initial TQQQ position", portfolio_value=portfolio_val)
                     if backtester.verbose:
                         print(f"{date.strftime('%Y-%m-%d')}: ADDED to TQQQ - {tqqq_to_buy} shares @ ${tqqq_price:.2f}")
         else:
             if backtester.cash > prices[shy_symbol] * 2:
                 shy_to_buy = int((backtester.cash * 0.99) / prices[shy_symbol])
                 if shy_to_buy > 0:
-                    backtester.buy(shy_symbol, shy_to_buy, prices[shy_symbol])
+                    portfolio_val = backtester.get_total_portfolio_value(prices)
+                    backtester.buy(shy_symbol, shy_to_buy, prices[shy_symbol], date=date,
+                                 indicator="Initial SHY position", portfolio_value=portfolio_val)
                     if backtester.verbose:
                         print(f"{date.strftime('%Y-%m-%d')}: ADDED to SHY - {shy_to_buy} shares @ ${prices[shy_symbol]:.2f}")
 
