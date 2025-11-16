@@ -1,8 +1,7 @@
-lean>=1.0.221
 pandas>=2.0.0
 numpy>=1.23.0
 matplotlib>=3.5.0
 yfinance>=0.2.0
-streamlit>=1.51.0
-plotly>=6.0.0
-scipy>=1.16.0
+streamlit>=1.28.0
+plotly>=5.0.0
+scipy>=1.10.0
