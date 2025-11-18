@@ -18,6 +18,7 @@ from pathlib import Path
 import yfinance as yf
 from scipy import stats
 from pyxirr import xirr
+import hashlib
 
 # Add strategies folder to path
 sys.path.append(os.path.join(os.path.dirname(__file__), 'strategies'))
@@ -29,6 +30,74 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Authentication
+def check_password():
+    """Returns `True` if the user had the correct password."""
+
+    def password_entered():
+        """Checks whether a password entered by the user is correct."""
+        username = st.session_state.get("username", "")
+        password = st.session_state.get("password", "")
+
+        # Get password hash from environment variable
+        # If not set, use default password: stockstrategy2024
+        admin_password_hash = os.environ.get(
+            "ADMIN_PASSWORD_HASH",
+            "d23afce6ebe55120da89ee5e7849be26d05b1e573068ab6499cfe6906a65013d"
+        )
+
+        # Hash the entered password for comparison
+        password_hash = hashlib.sha256(password.encode()).hexdigest()
+
+        # Check credentials
+        if username == "admin" and password_hash == admin_password_hash:
+            st.session_state["password_correct"] = True
+            del st.session_state["password"]  # Don't store password
+            del st.session_state["username"]  # Don't store username
+        else:
+            st.session_state["password_correct"] = False
+
+    # Return True if password is validated
+    if st.session_state.get("password_correct", False):
+        return True
+
+    # Show login form
+    st.markdown("""
+        <style>
+        .login-container {
+            max-width: 400px;
+            margin: 100px auto;
+            padding: 40px;
+            background: rgba(26, 29, 53, 0.9);
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        .login-header {
+            text-align: center;
+            color: #4A9EFF;
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+        </style>
+        <div class="login-container">
+            <div class="login-header">📊 Strategy Dashboard Login</div>
+        </div>
+    """, unsafe_allow_html=True)
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        st.text_input("Username", key="username", on_change=password_entered)
+        st.text_input("Password", type="password", key="password", on_change=password_entered)
+
+        if "password_correct" in st.session_state and not st.session_state["password_correct"]:
+            st.error("😕 Username or password incorrect")
+
+    return False
+
+# Check authentication before running the rest of the app
+if not check_password():
+    st.stop()
 
 # Custom CSS - Modern FinTech Design
 st.markdown("""
@@ -393,6 +462,24 @@ class StrategyRegistry:
                 'name': 'TQQQ Self-Signal Stable (20/100 MA)',
                 'description': 'Uses TQQQ price vs its own MAs - Sell below 100MA, Buy above 20MA (wider buffer)',
                 'module': 'tqqq_self_signal_stable',
+                'requires_params': True
+            },
+            'tqqq_self_signal_20_45': {
+                'name': 'TQQQ Self-Signal Custom (20/45 MA)',
+                'description': 'Hold TQQQ if ≥45MA OR ≥20MA, Sell to SHY if <20MA (buffer zone strategy)',
+                'module': 'tqqq_self_signal_20_45',
+                'requires_params': True
+            },
+            'tqqq_self_signal_20_43': {
+                'name': 'TQQQ Self-Signal Custom (20/43 MA)',
+                'description': 'Hold TQQQ if ≥43MA OR ≥20MA, Sell to SHY if <20MA (narrow buffer zone)',
+                'module': 'tqqq_self_signal_20_43',
+                'requires_params': True
+            },
+            'tqqq_self_signal_14_45': {
+                'name': 'TQQQ Self-Signal Custom (14/45 MA)',
+                'description': 'Hold TQQQ if ≥45MA OR ≥14MA, Sell to SHY if <14MA (tighter buffer zone)',
+                'module': 'tqqq_self_signal_14_45',
                 'requires_params': True
             },
             'simple_backtest': {
